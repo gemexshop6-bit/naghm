@@ -237,13 +237,13 @@ function coverUrls(it){
 function artRaw(it){ return (it.ya && /[\u0600-\u06FF]/.test(it.ya)) ? it.ya : it.a; }
 
 function itunesArt(it, cb){
-  var key = "naghm.art." + (it.s || it.y);
+  var key = "naghm.art2." + (it.s || it.y);
   var cached = null;
   try { cached = localStorage.getItem(key); } catch(e){}
   if(cached){ cb(cached === "-" ? null : cached); return; }
   var title = cleanTitle(it.t, artRaw(it));
   var artist = cleanArtist(artRaw(it));
-  var term = (title + " " + artist).slice(0, 110).trim();
+  var term = (title + (title.length < 24 ? (" " + artist) : "")).slice(0, 110).trim();
   if(!term){ cb(null); return; }
   var ctl = new AbortController();
   var to = setTimeout(function(){ ctl.abort(); }, 9000);
