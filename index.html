@@ -228,8 +228,8 @@ function byId(id){ for(var i=0;i<CAT.length;i++) if(CAT[i].s===id) return CAT[i]
 function scUrl(it){ return it.s ? ("https://soundcloud.com/"+it.s) : ""; }
 function coverUrls(it){
   var u = [];
-  if(it.y) u.push("https://i.ytimg.com/vi/"+it.y+"/maxres2.jpg","https://i.ytimg.com/vi/"+it.y+"/maxresdefault.jpg");
   if(it.g) u.push("https://i1.sndcdn.com/"+it.g+"-t500x500.jpg");
+  if(it.y) u.push("https://i.ytimg.com/vi/"+it.y+"/maxres2.jpg","https://i.ytimg.com/vi/"+it.y+"/maxresdefault.jpg");
   return u;
 }
 
