@@ -228,9 +228,55 @@ function byId(id){ for(var i=0;i<CAT.length;i++) if(CAT[i].s===id) return CAT[i]
 function scUrl(it){ return it.s ? ("https://soundcloud.com/"+it.s) : ""; }
 function coverUrls(it){
   var u = [];
-  if(it.y) u.push("https://i.ytimg.com/vi/"+it.y+"/maxres2.jpg","https://i.ytimg.com/vi/"+it.y+"/maxresdefault.jpg");
   if(it.g) u.push("https://i1.sndcdn.com/"+it.g+"-t500x500.jpg");
+  if(it.y) u.push("https://i.ytimg.com/vi/"+it.y+"/maxres2.jpg","https://i.ytimg.com/vi/"+it.y+"/maxresdefault.jpg");
   return u;
+}
+
+
+function artRaw(it){ return (it.ya && /[\u0600-\u06FF]/.test(it.ya)) ? it.ya : it.a; }
+
+function itunesArt(it, cb){
+  var key = "naghm.art3." + (it.s || it.y);
+  var cached = null;
+  try { cached = localStorage.getItem(key); } catch(e){}
+  if(cached){ cb(cached === "-" ? null : cached); return; }
+  var title = cleanTitle(it.t, artRaw(it));
+  var artist = cleanArtist(artRaw(it));
+  var term = title.slice(0, 110).trim();
+  if(!term){ cb(null); return; }
+  var ctl = new AbortController();
+  var to = setTimeout(function(){ ctl.abort(); }, 9000);
+  fetch("https://itunes.apple.com/search?term=" + encodeURIComponent(term) + "&entity=song&limit=8&country=eg", {signal: ctl.signal})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      clearTimeout(to);
+      var tk = tokens(title + " " + artist), best = null, bs = 0;
+      (d.results || []).forEach(function(r){
+        if(!r.artworkUrl100) return;
+        var ck = tokens((r.trackName||"") + " " + (r.artistName||""));
+        if(!ck.size) return;
+        var inter = 0; tk.forEach(function(t){ if(ck.has(t)) inter++; });
+        if(!inter) return;
+        var v = inter / (tk.size + ck.size - inter);
+        if(v > bs){ bs = v; best = r.artworkUrl100; }
+      });
+      var pick = (best && bs >= 0.30) ? best : null;
+      if(!pick){
+        var first = (d.results || [])[0];
+        if(first && first.artworkUrl100) pick = first.artworkUrl100;
+      }
+      var url = pick ? pick.replace("100x100bb", "1000x1000bb") : "-";
+      try { localStorage.setItem(key, url); } catch(e){}
+      cb(url === "-" ? null : url);
+    })
+    .catch(function(){ clearTimeout(to); cb(null); });
+}
+
+function tokens(s){
+  var out = {};
+  norm(s).split(" ").forEach(function(w){ if(w.length >= 3) out[w] = 1; });
+  return { size: Object.keys(out).length, has: function(k){ return !!out[k]; }, forEach: function(f){ for(var k in out) f(k); } };
 }
 
 /* ---------- cover ---------- */
@@ -238,11 +284,20 @@ var phA = new Image(), phB = new Image();
 var ambA = document.createElement("div"), ambB = document.createElement("div"), ambTop = false;
 
 function setCover(it){
+  var gen = ++setCover.gen || (setCover.gen = 1);
+  itunesArt(it, function(artUrl){
+    if(gen !== setCover.gen) return;
+    if(artUrl) loadCover([artUrl].concat(coverUrls(it)));
+  });
   var urls = coverUrls(it);
   if(!urls.length){ paintFallback(it); return; }
+  loadCover(urls);
+}
+
+function loadCover(urls){
   var k = 0;
   function attempt(){
-    if(k >= urls.length){ paintFallback(it); return; }
+    if(k >= urls.length){ paintFallback(); return; }
     var url = urls[k++];
     var im = new Image();
     im.crossOrigin = "anonymous";
@@ -417,9 +472,8 @@ function cur(){ return S.q[S.qi] || S.q[0] || {s:"",t:"",a:"",d:0,y:"",g:""}; }
 
 /* ---------- paint ---------- */
 function paintMeta(it){
-  var artRaw = (it.ya && /[\u0600-\u06FF]/.test(it.ya)) ? it.ya : it.a;
-  var t = cleanTitle(it.t, artRaw);
-  var a = cleanArtist(artRaw);
+  var t = cleanTitle(it.t, artRaw(it));
+  var a = cleanArtist(artRaw(it));
   $("#title").textContent = t;
   $("#artist").textContent = (a || "نغم") + (it.s ? "" : " · إعلان");
   var L = t.length;
